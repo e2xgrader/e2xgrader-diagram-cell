@@ -1,0 +1,18 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 880de88
+_src_path: https://github.com/e2xgrader/e2xgrader-cell-extension-template
+author_email: tim.metzler@h-brs.de
+author_name: Tim Metzler
+cell_name: diagram
+create_claude_symlink: false
+create_gemini_symlink: false
+has_ai_rules: true
+has_binder: false
+has_settings: true
+kind: frontend
+labextension_name: '@e2xgrader/diagram-cell'
+project_short_description: A JupyterLab extension for diagram cells
+python_name: e2xgrader_diagram_cell
+repository: https://github.com/e2xgrader/e2xgrader-diagram-cell
+test: true
+
