@@ -1,14 +1,98 @@
 import {
   E2xGraderCellRegistry,
   E2XMarkdownCell,
-  E2X_BUTTON_CLASS
+  E2X_BUTTON_CLASS,
+  E2xGraderSharedCell,
+  CellPresets,
+  NbgraderCellType
 } from '@e2xgrader/core';
 import { DiagramAttachmentModel } from './attachment-model';
 import { Widget } from '@lumino/widgets';
 import { DiagramEditorFactory } from './editor/factory';
+import { TranslationBundle } from '@jupyterlab/translation';
+import { UUID } from '@lumino/coreutils';
+
+export class DiagramCell implements E2xGraderCellRegistry.IE2xGraderCellPlugin {
+  public cellType: string = DiagramCell.E2X_DIAGRAM_CELL_TYPE;
+  public label: string = this._trans.__('Diagram');
+  public cleanMetadata = DiagramCell.cleanMetadata;
+
+  constructor(
+    private _diagramEditorFactory: DiagramEditorFactory,
+    private _trans: TranslationBundle
+  ) {}
+
+  async renderCell(widget: Widget, cell: E2XMarkdownCell): Promise<void> {
+    console.log('Rendering diagram cell', cell);
+    const attachmentModel = new DiagramAttachmentModel(
+      cell,
+      DiagramCell.Utils.DIAGRAM_NAME
+    );
+    if (!attachmentModel.hasDiagram()) {
+      const blankImage = DiagramCell.Utils.newDiagram();
+      if (blankImage !== undefined) {
+        attachmentModel.setDiagram(blankImage);
+      }
+    }
+    if (!DiagramCell.Utils.hasAttachmentString(cell)) {
+      DiagramCell.Utils.addAttachmentString(cell);
+    }
+    const html = widget.node;
+    const diagramImage = await DiagramCell.Utils.waitForDiagram(html);
+    diagramImage.classList.add('e2x-diagram-image');
+    const diagramEditButton = document.createElement('button');
+    diagramEditButton.innerHTML = this._trans.__('Edit Diagram');
+    diagramEditButton.className = E2X_BUTTON_CLASS;
+    diagramEditButton.onclick = () => {
+      const editor = this._diagramEditorFactory.createEditor(
+        attachmentModel,
+        diagramImage
+      );
+      editor.startEditing();
+    };
+    html.appendChild(diagramEditButton);
+  }
+
+  public getTaskPreset(
+    taskName?: string,
+    points?: number
+  ): E2xGraderSharedCell[] {
+    const solutionCellId: string = UUID.uuid4();
+    const emptyCanvas: string = DiagramCell.Utils.newDiagram() as string;
+    return [
+      {
+        ...CellPresets.getTaskDescriptionPreset(solutionCellId),
+        source: this._trans.__(
+          '## Diagram Question\n' +
+            '\n' +
+            '<!-- Please write your question here! -->'
+        )
+      },
+      {
+        id: solutionCellId,
+        cell_type: DiagramCell.BASE_CELL_TYPE,
+        metadata: CellPresets.getCleanMetadata(DiagramCell.NBGRADER_CELL_TYPE, {
+          e2xgraderCellType: DiagramCell.E2X_DIAGRAM_CELL_TYPE,
+          taskName: taskName,
+          points: points
+        }),
+        source:
+          this._trans.__('## Answer\n' + '\n') +
+          DiagramCell.Utils.ATTACHMENT_STRING +
+          '\n' +
+          DiagramCell.Utils.ATTACHMENT_COMMENT,
+        attachments: {
+          'diagram.png': {
+            'image/png': emptyCanvas.substring(emptyCanvas?.indexOf(',') + 1) //remove the base64 prefix (mime type etc.) -> remove all up to (including first comma)
+          }
+        }
+      }
+    ];
+  }
+}
 
 export namespace DiagramCell {
-  namespace Utils {
+  export namespace Utils {
     export const DIAGRAM_NAME = 'diagram.png';
     export const ATTACHMENT_STRING = `![diagram](attachment:${DIAGRAM_NAME})`;
     export const ATTACHMENT_COMMENT = '<!-- Display the diagram attachment -->';
@@ -58,56 +142,13 @@ export namespace DiagramCell {
       });
     }
   }
-  export const E2X_DIAGRAM_CELL_TYPE = 'diagram';
+
+  export const E2X_DIAGRAM_CELL_TYPE: string = 'diagram';
+  export const BASE_CELL_TYPE: string = 'markdown';
+  export const NBGRADER_CELL_TYPE: NbgraderCellType =
+    NbgraderCellType.MANUALLY_GRADED_ANSWER;
 
   export const cleanMetadata = {
     type: E2X_DIAGRAM_CELL_TYPE
   } as Record<string, any>;
-
-  export async function renderCell(
-    diagramEditorFactory: DiagramEditorFactory,
-    widget: Widget,
-    cell: E2XMarkdownCell
-  ): Promise<void> {
-    console.log('Rendering diagram cell', cell);
-    const attachmentModel = new DiagramAttachmentModel(
-      cell,
-      Utils.DIAGRAM_NAME
-    );
-    if (!attachmentModel.hasDiagram()) {
-      const blankImage = Utils.newDiagram();
-      if (blankImage !== undefined) {
-        attachmentModel.setDiagram(blankImage);
-      }
-    }
-    if (!Utils.hasAttachmentString(cell)) {
-      Utils.addAttachmentString(cell);
-    }
-    const html = widget.node;
-    const diagramImage = await Utils.waitForDiagram(html);
-    diagramImage.classList.add('e2x-diagram-image');
-    const diagramEditButton = document.createElement('button');
-    diagramEditButton.innerHTML = 'Edit Diagram';
-    diagramEditButton.className = E2X_BUTTON_CLASS;
-    diagramEditButton.onclick = () => {
-      const editor = diagramEditorFactory.createEditor(
-        attachmentModel,
-        diagramImage
-      );
-      editor.startEditing();
-    };
-    html.appendChild(diagramEditButton);
-  }
-
-  export function createCellPlugin(
-    diagramEditorFactory: DiagramEditorFactory
-  ): E2xGraderCellRegistry.IE2xGraderCellPlugin {
-    return {
-      cellType: E2X_DIAGRAM_CELL_TYPE,
-      label: 'Diagram',
-      renderCell: (widget, cell) =>
-        renderCell(diagramEditorFactory, widget, cell),
-      cleanMetadata: cleanMetadata
-    };
-  }
 }
