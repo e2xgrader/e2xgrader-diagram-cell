@@ -4,13 +4,15 @@ import {
   E2X_BUTTON_CLASS,
   E2xGraderSharedCell,
   CellPresets,
-  NbgraderCellType
+  NbgraderCellType,
+  E2xGraderMetadata,
+  IE2xCellMetadata
 } from '@e2xgrader/core';
 import { DiagramAttachmentModel } from './attachment-model';
 import { Widget } from '@lumino/widgets';
 import { DiagramEditorFactory } from './editor/factory';
 import { TranslationBundle } from '@jupyterlab/translation';
-import { UUID } from '@lumino/coreutils';
+import { ICellMetadata } from '@jupyterlab/nbformat';
 
 export class DiagramCell implements E2xGraderCellRegistry.IE2xGraderCellPlugin {
   public cellType: string = DiagramCell.E2X_DIAGRAM_CELL_TYPE;
@@ -54,14 +56,14 @@ export class DiagramCell implements E2xGraderCellRegistry.IE2xGraderCellPlugin {
   }
 
   public getTaskPreset(
-    taskName?: string,
+    task?: E2xGraderMetadata.IE2xGraderTaskMetadata,
     points?: number
   ): E2xGraderSharedCell[] {
-    const solutionCellId: string = UUID.uuid4();
     const emptyCanvas: string = DiagramCell.Utils.newDiagram() as string;
+    task = E2xGraderMetadata.getNewTaskMetadata(task);
     return [
       {
-        ...CellPresets.getTaskDescriptionPreset(solutionCellId),
+        ...CellPresets.getTaskDescriptionPreset(task),
         source: this._trans.__(
           '## Diagram Question\n' +
             '\n' +
@@ -69,13 +71,12 @@ export class DiagramCell implements E2xGraderCellRegistry.IE2xGraderCellPlugin {
         )
       },
       {
-        id: solutionCellId,
         cell_type: DiagramCell.BASE_CELL_TYPE,
         metadata: CellPresets.getCleanMetadata(DiagramCell.NBGRADER_CELL_TYPE, {
           e2xgraderCellType: DiagramCell.E2X_DIAGRAM_CELL_TYPE,
-          taskName: taskName,
+          task: task,
           points: points
-        }),
+        }) as ICellMetadata & IE2xCellMetadata,
         source:
           this._trans.__('## Answer\n' + '\n') +
           DiagramCell.Utils.ATTACHMENT_STRING +
